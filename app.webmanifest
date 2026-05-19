@@ -1,0 +1,18 @@
+{
+  "name": "A股严重异动计算器",
+  "short_name": "异动计算器",
+  "description": "监控A股严重异常波动偏离值，自动计算触发价格",
+  "start_url": "index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a1a2e",
+  "theme_color": "#1a1a2e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><rect width='180' height='180' rx='32' fill='%231a1a2e'/><text x='90' y='70' text-anchor='middle' fill='%23e94560' font-size='56' font-family='sans-serif'>⚠</text><text x='90' y='130' text-anchor='middle' fill='%23eee' font-size='18' font-family='sans-serif' font-weight='bold'>异动监控</text></svg>",
+      "sizes": "180x180",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

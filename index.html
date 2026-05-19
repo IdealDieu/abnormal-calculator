@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>A股严重异动计算器</title>
+
+<!-- PWA Meta -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="异动计算器">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="description" content="A股严重异常波动触发价计算器">
+<link rel="manifest" href="app.webmanifest">
+
+<!-- Apple Touch Icon (SVG inline) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><rect width='180' height='180' rx='32' fill='%231a1a2e'/><text x='90' y='70' text-anchor='middle' fill='%23e94560' font-size='56' font-family='sans-serif'>⚠</text><text x='90' y='130' text-anchor='middle' fill='%23eee' font-size='18' font-family='sans-serif' font-weight='bold'>异动监控</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect width='32' height='32' rx='6' fill='%231a1a2e'/><text x='16' y='24' text-anchor='middle' fill='%23e94560' font-size='22'>⚠</text></svg>">
+
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --card: #16213e;
+    --primary: #e94560;
+    --accent: #0f3460;
+    --text: #eee;
+    --sub: #aaa;
+    --input-bg: #1a1a30;
+    --border: #333;
+    --green: #00c853;
+    --red: #ff1744;
+    --warn: #ffab00;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow-x:hidden; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    display: flex;
+    justify-content: center;
+    padding: calc(12px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
+  }
+  .container { max-width: 680px; width:100%; }
+  h1 {
+    text-align: center;
+    font-size: 1.4rem;
+    margin-bottom: 4px;
+    letter-spacing: 2px;
+  }
+  .subtitle { text-align:center; color:var(--sub); font-size:0.75rem; margin-bottom:20px; }
+
+  .tabs { display:flex; margin-bottom:18px; border-radius:8px; overflow:hidden; }
+  .tab {
+    flex:1; text-align:center; padding:13px; cursor:pointer;
+    background: var(--card); border:1px solid var(--border);
+    font-size:1rem; font-weight:700; transition:.2s;
+    user-select:none; -webkit-user-select:none;
+  }
+  .tab:first-child { border-radius:8px 0 0 8px; }
+  .tab:last-child { border-radius:0 8px 8px 0; }
+  .tab.active { background:var(--primary); border-color:var(--primary); }
+
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 20px 16px;
+    margin-bottom: 14px;
+  }
+  .card h2 { font-size:0.9rem; margin-bottom:14px; color:var(--sub); letter-spacing:1px; }
+
+  .input-group { margin-bottom:12px; }
+  .input-group label { display:block; font-size:0.8rem; color:var(--sub); margin-bottom:4px; }
+  .input-group input {
+    width:100%; padding:11px 14px; font-size:1.05rem;
+    background:var(--input-bg); color:var(--text);
+    border:1px solid var(--border); border-radius:8px; outline:none;
+    font-family: "SF Mono","Consolas","PingFang SC",monospace;
+    -webkit-appearance:none;
+  }
+  .input-group input:focus { border-color:var(--primary); }
+  .input-row { display:flex; gap:10px; }
+  .input-row .input-group { flex:1; }
+
+  /* iOS 数字键盘 */
+  input[type="number"] { inputmode:decimal; }
+
+  .result { margin-top:4px; }
+  .result .row {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; border-bottom:1px solid rgba(255,255,255,0.05);
+  }
+  .result .row:last-child { border:none; }
+  .result .label { font-size:0.82rem; color:var(--sub); }
+  .result .value { font-size:1rem; font-weight:700; font-family:"SF Mono","Consolas","PingFang SC",monospace; }
+  .result .value.danger { color:var(--red); }
+  .result .value.safe { color:var(--green); }
+  .result .value.warn { color:var(--warn); }
+
+  .highlight-box {
+    margin-top:14px; padding:18px; border-radius:8px;
+    text-align:center;
+  }
+  .highlight-box h3 { font-size:0.7rem; color:var(--sub); letter-spacing:2px; margin-bottom:6px; }
+  .highlight-box .big {
+    font-size:2rem; font-weight:900; font-family:"SF Mono","Consolas","PingFang SC",monospace;
+    word-break: break-all;
+  }
+  .highlight-box.danger-bg { background:rgba(255,23,68,0.1); border:1px solid rgba(255,23,68,0.25); }
+  .highlight-box.danger-bg .big { color:var(--red); }
+
+  .date-box {
+    background:var(--accent); border:1px solid rgba(255,255,255,0.08);
+    border-radius:8px; padding:12px 14px; margin-top:10px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .date-box .label { font-size:0.78rem; color:var(--sub); }
+  .date-box .date { font-size:0.95rem; font-weight:700; }
+
+  .note { font-size:0.68rem; color:var(--sub); margin-top:18px; line-height:1.7; }
+  .note strong { color:var(--warn); }
+
+  /* install banner */
+  .install-banner {
+    display:none;
+    background:var(--accent);
+    border:1px solid var(--primary);
+    border-radius:10px;
+    padding:12px 16px;
+    margin-bottom:16px;
+    text-align:center;
+    font-size:0.85rem;
+    color:var(--text);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+  .install-banner.show { display:block; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- iOS 安装提示 -->
+  <div class="install-banner" id="installBanner">
+    📲 点击下方 <strong>分享</strong> → <strong>添加到主屏幕</strong> 即可像 App 一样使用
+  </div>
+
+  <h1>A股严重异常波动计算器</h1>
+  <p class="subtitle">深圳/上海证券交易所 · 偏离值监控</p>
+
+  <div class="tabs">
+    <div class="tab active" data-period="10">📅 10个交易日</div>
+    <div class="tab" data-period="30">📅 30个交易日</div>
+  </div>
+
+  <div class="card">
+    <h2>📊 个股价格</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <label>区间最低收盘价（元）</label>
+        <input type="number" id="stockLow" step="0.01" inputmode="decimal" placeholder="例如 10.00">
+      </div>
+      <div class="input-group">
+        <label>当前收盘价（元）</label>
+        <input type="number" id="stockNow" step="0.01" inputmode="decimal" placeholder="例如 18.00">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📈 大盘指数（计算偏离值用）</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <label>区间最低指数</label>
+        <input type="number" id="indexLow" step="0.01" inputmode="decimal" placeholder="例如 2700">
+      </div>
+      <div class="input-group">
+        <label>当前指数</label>
+        <input type="number" id="indexNow" step="0.01" inputmode="decimal" placeholder="例如 2900">
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none;">
+    <h2 id="resultTitle">📋 计算结果</h2>
+
+    <div class="result">
+      <div class="row">
+        <span class="label">大盘指数涨幅</span>
+        <span class="value" id="indexGain">—</span>
+      </div>
+      <div class="row">
+        <span class="label">个股涨幅</span>
+        <span class="value" id="stockGain">—</span>
+      </div>
+      <div class="row">
+        <span class="label">当前偏离值（个股−大盘）</span>
+        <span class="value" id="deviation">—</span>
+      </div>
+      <div class="row">
+        <span class="label">偏离值阈值</span>
+        <span class="value" id="threshold">—</span>
+      </div>
+    </div>
+
+    <div class="highlight-box danger-bg" id="triggerBox">
+      <h3>⚡ 严重异动触发价</h3>
+      <div class="big" id="triggerPrice">—</div>
+    </div>
+
+    <div class="result" style="margin-top:10px;">
+      <div class="row">
+        <span class="label">距离触发还需涨幅</span>
+        <span class="value" id="remainGain">—</span>
+      </div>
+      <div class="row">
+        <span class="label">还需上涨金额（元）</span>
+        <span class="value" id="remainPrice">—</span>
+      </div>
+    </div>
+
+    <div class="date-box">
+      <span class="label">⏱ 需要监控的起始交易日</span>
+      <span class="date" id="startDate">—</span>
+    </div>
+    <div class="date-box" style="margin-top:6px;">
+      <span class="label">📅 当前日期（计算基准日）</span>
+      <span class="date" id="todayDate">—</span>
+    </div>
+  </div>
+
+  <p class="note">
+    <strong>规则依据：</strong>
+    深交所/上交所交易规则：<strong>10个交易日</strong>内收盘价涨幅偏离值累计达 <strong>+100%</strong>，或 <strong>30个交易日</strong>内达 <strong>+200%</strong>，触发严重异常波动。
+    触发价 = 最低收盘价 × (1 + (阈值 + 大盘涨幅%)/100)。
+    交易日依自然日扣除周末估算。
+  </p>
+
+</div>
+
+<script>
+const thresholdMap = { 10: 100, 30: 200 };
+
+// === PWA: Register Service Worker ===
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// === iOS Install Banner ===
+const isIOS = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+const isStandalone = navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+if (isIOS && !isStandalone) {
+  document.getElementById('installBanner').classList.add('show');
+}
+
+// === Tab Switch ===
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    calculate();
+  });
+});
+
+// === Auto calculate on input ===
+['stockLow','stockNow','indexLow','indexNow'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calculate);
+});
+
+function getActivePeriod() {
+  return parseInt(document.querySelector('.tab.active').dataset.period);
+}
+
+function getTradingDaysAgo(n) {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  let d = new Date(today);
+  let count = 0;
+  while (count < n) {
+    d.setDate(d.getDate() - 1);
+    const dow = d.getDay();
+    if (dow !== 0 && dow !== 6) count++;
+  }
+  return d;
+}
+
+function fmtDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  const weekday = ['日','一','二','三','四','五','六'][d.getDay()];
+  return `${y}年${m}月${day}日 周${weekday}`;
+}
+
+function fmtNum(n, decimals) {
+  if (decimals === undefined) decimals = 2;
+  if (!isFinite(n)) return '—';
+  return n.toFixed(decimals);
+}
+
+function calculate() {
+  const period = getActivePeriod();
+  const threshold = thresholdMap[period];
+
+  const stockLow = parseFloat(document.getElementById('stockLow').value);
+  const stockNow = parseFloat(document.getElementById('stockNow').value);
+  const indexLow = parseFloat(document.getElementById('indexLow').value);
+  const indexNow = parseFloat(document.getElementById('indexNow').value);
+
+  const resultCard = document.getElementById('resultCard');
+
+  if (isNaN(stockLow) || isNaN(stockNow) || isNaN(indexLow) || isNaN(indexNow) ||
+      stockLow <= 0 || stockNow <= 0 || indexLow <= 0 || indexNow <= 0) {
+    resultCard.style.display = 'none';
+    return;
+  }
+
+  resultCard.style.display = 'block';
+  document.getElementById('resultTitle').textContent = `📋 ${period}个交易日 · 计算结果`;
+
+  const indexGainPct = (indexNow - indexLow) / indexLow * 100;
+  const stockGainPct = (stockNow - stockLow) / stockLow * 100;
+  const currentDeviation = stockGainPct - indexGainPct;
+  const triggerPrice = stockLow * (1 + (threshold + indexGainPct) / 100);
+  const remainGainPct = (triggerPrice - stockNow) / stockNow * 100;
+  const remainPrice = triggerPrice - stockNow;
+
+  const startDate = getTradingDaysAgo(period);
+  const todayDate = new Date();
+  todayDate.setHours(0,0,0,0);
+
+  document.getElementById('indexGain').textContent = fmtNum(indexGainPct) + '%';
+  document.getElementById('indexGain').className = 'value ' + (indexGainPct >= 0 ? 'warn' : 'safe');
+
+  document.getElementById('stockGain').textContent = fmtNum(stockGainPct) + '%';
+  document.getElementById('stockGain').className = 'value ' + (stockGainPct >= threshold ? 'danger' : 'warn');
+
+  document.getElementById('deviation').textContent = fmtNum(currentDeviation) + '%';
+  document.getElementById('deviation').className = 'value ' + (currentDeviation >= threshold ? 'danger' : 'safe');
+
+  document.getElementById('threshold').textContent = '+' + threshold + '%';
+  document.getElementById('threshold').className = 'value warn';
+
+  document.getElementById('triggerPrice').textContent = fmtNum(triggerPrice) + ' 元';
+  document.getElementById('remainGain').textContent =
+    remainGainPct > 0 ? fmtNum(remainGainPct) + '%' : '已触发！偏离值已超阈值';
+  document.getElementById('remainGain').className = 'value ' + (remainGainPct > 5 ? 'danger' : 'warn');
+
+  document.getElementById('remainPrice').textContent =
+    remainPrice > 0 ? fmtNum(remainPrice) + ' 元' : '已触发！';
+  document.getElementById('remainPrice').className = 'value ' + (remainPrice > 0 ? 'danger' : 'safe');
+
+  document.getElementById('startDate').textContent = fmtDate(startDate);
+  document.getElementById('todayDate').textContent = fmtDate(todayDate);
+}
+
+// === Demo Data ===
+document.getElementById('stockLow').value = '10.00';
+document.getElementById('stockNow').value = '18.00';
+document.getElementById('indexLow').value = '2700';
+document.getElementById('indexNow').value = '2900';
+calculate();
+</script>
+</body>
+</html>
